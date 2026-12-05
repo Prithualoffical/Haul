@@ -5,8 +5,10 @@ import { EYE, WALL_H } from './config';
 import { camera, flash, scene, setFlashLevel } from './gfx';
 import { getHurt, screenFlash } from './hud';
 import { getCull, getLamps, getPool, getRooms } from './scene';
+import { settings } from './settings';
 import { S } from './state';
 import type { MonsterKind } from './types';
+import { clamp, dirFrom } from './util';
 
 interface Tracked { actor: Actor; kind: MonsterKind | null; lx: number; lz: number }
 const avatars = new Map<string, Tracked>();
@@ -81,6 +83,8 @@ export function flareFx(x: number, z: number): void {
 let flashLevel = -1;
 let stepT = 0;
 let entryAnimT = 0;
+let myAvatar: { actor: Actor; idx: number; lx: number; lz: number } | null = null;
+const _lookDir = new THREE.Vector3();
 
 export function triggerEntryAnim(): void { entryAnimT = 1.4; }
 
@@ -278,8 +282,9 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
     if (stepT <= 0) { footstep(me.mv === 2); stepT = me.mv === 2 ? 0.3 : 0.5; }
   } else stepT = 0;
 
-  /* ---- first-person R.E.P.O. grabber hand ---- */
-  fpHand.group.visible = me.alive && S.phase === 'play';
+  /* ---- first-person R.E.P.O. grabber hand & third-person local avatar ---- */
+  const showThird = settings.thirdPerson && S.started;
+  fpHand.group.visible = me.alive && S.phase === 'play' && !showThird;
   if (fpHand.group.visible) {
     const reachZ = me.grab ? -0.52 : -0.38;
     const bobX = me.mv ? Math.sin(t * (me.mv === 2 ? 14 : 9) * 0.5) * 0.018 : 0;
@@ -290,8 +295,29 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
     fpHand.beam.visible = me.grab;
     fpHand.clawMat.color.setHex(me.held ? 0x66ff88 : me.grab ? 0x44e5ff : 0x2a8877);
   }
+  if (showThird) {
+    if (!myAvatar || myAvatar.idx !== me.idx) {
+      if (myAvatar) scene.remove(myAvatar.actor.group);
+      myAvatar = { actor: makeAvatar(me.idx), idx: me.idx, lx: me.x, lz: me.z };
+      myAvatar.actor.group.position.set(me.x, 0, me.z);
+      scene.add(myAvatar.actor.group);
+    }
+    const mg = myAvatar.actor.group;
+    mg.visible = true;
+    mg.position.x = me.x;
+    mg.position.z = me.z;
+    mg.rotation.y = me.yaw;
+    const mySp = me.alive ? Math.hypot(me.x - myAvatar.lx, me.z - myAvatar.lz) / Math.max(dt, 1e-3) : 0;
+    myAvatar.lx = me.x; myAvatar.lz = me.z;
+    myAvatar.actor.animate(dt, Math.min(mySp, 7), me.grab);
+    mg.rotation.x = me.alive ? 0 : -Math.PI / 2;
+    mg.position.y = me.alive ? 0 : 0.25;
+    if (myAvatar.actor.beam) myAvatar.actor.beam.visible = me.alive;
+  } else if (myAvatar) {
+    myAvatar.actor.group.visible = false;
+  }
 
-  /* ---- camera: head bob, building entry dolly, damage shake, and spectating ---- */
+  /* ---- camera: 1st/3rd person, head bob, building entry dolly, damage shake, and spectating ---- */
   if (entryAnimT > 0) entryAnimT = Math.max(0, entryAnimT - dt);
   const entryE = entryAnimT > 0 ? Math.pow(entryAnimT / 1.4, 2) : 0;
   const hurt = getHurt();
@@ -299,7 +325,24 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
   const entryStep = entryE > 0 ? Math.abs(Math.sin(entryAnimT * 10)) * 0.04 * entryE : 0;
   let cx = me.x + Math.sin(me.yaw) * 1.1 * entryE, cz = me.z + Math.cos(me.yaw) * 1.1 * entryE;
   let cy = me.alive ? EYE + 0.05 + bob + entryStep + 0.18 * entryE : 0.35, cyaw = me.yaw;
-  if (!me.alive) {
+  if (showThird && me.alive) {
+    dirFrom(me.yaw, me.pitch, _lookDir);
+    const sx = Math.cos(me.yaw) * 0.36, sz = -Math.sin(me.yaw) * 0.36;
+    const dist = 2.5 + 1.1 * entryE;
+    const tx = me.x + sx - _lookDir.x * dist;
+    const tz = me.z + sz - _lookDir.z * dist;
+    let bestT = 1;
+    if (S.nav) {
+      for (let step = 1; step <= 12; step++) {
+        const f = step / 12;
+        const px = me.x + (tx - me.x) * f, pz = me.z + (tz - me.z) * f;
+        if (!S.nav.isFree(px, pz)) { bestT = Math.max(0.15, (step - 1) / 12); break; }
+      }
+    }
+    cx = me.x + (tx - me.x) * bestT;
+    cz = me.z + (tz - me.z) * bestT;
+    cy = clamp(EYE + 0.25 - _lookDir.y * dist * bestT + entryStep, 0.4, WALL_H - 0.25);
+  } else if (!me.alive) {
     const target = others.find(o => o.alive);
     if (target) { cx = target.x; cz = target.z; cy = EYE; cyaw = target.yaw; }
   }

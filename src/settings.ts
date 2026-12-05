@@ -5,10 +5,11 @@ export interface Settings {
   voice: boolean;      // voice chat on (needs mic permission at game start)
   fov: number;
   quality: 'high' | 'low';
+  thirdPerson: boolean;
 }
 
 const KEY = 'haul.settings.v1';
-const DEFAULTS: Settings = { sens: 1, volume: 0.8, voiceVol: 1, voice: true, fov: 72, quality: 'high' };
+const DEFAULTS: Settings = { sens: 1, volume: 0.8, voiceVol: 1, voice: true, fov: 72, quality: 'high', thirdPerson: false };
 
 export const isTouch: boolean =
   typeof window !== 'undefined' && ('ontouchstart' in window || (navigator.maxTouchPoints ?? 0) > 0) &&
@@ -26,6 +27,7 @@ function load(): Settings {
       if (typeof j.voice === 'boolean') s.voice = j.voice;
       if (typeof j.fov === 'number') s.fov = Math.min(100, Math.max(55, j.fov));
       if (j.quality === 'high' || j.quality === 'low') s.quality = j.quality;
+      if (typeof j.thirdPerson === 'boolean') s.thirdPerson = j.thirdPerson;
     }
   } catch { /* storage unavailable: use defaults */ }
   return s;

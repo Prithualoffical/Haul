@@ -1,7 +1,8 @@
 import { SHOP } from './config';
 import { renderer } from './gfx';
+import { feed } from './hud';
 import { hostBuy, hostContinue, hostRestart } from './sim';
-import { isTouch, settings } from './settings';
+import { isTouch, saveSettings, settings } from './settings';
 import { S, maxStamina } from './state';
 import { toggleMic } from './voice';
 
@@ -45,6 +46,13 @@ export function initInput(): void {
     if (e.code === 'KeyV') toggleMic();
     if (e.code === 'KeyF') fireFlareInput();
     if (e.code === 'KeyC') toggleCartInput();
+    if (e.code === 'KeyT') {
+      settings.thirdPerson = !settings.thirdPerson;
+      saveSettings();
+      const cb = document.getElementById('set-third') as HTMLInputElement | null;
+      if (cb) cb.checked = settings.thirdPerson;
+      feed(`Third-person view: ${settings.thirdPerson ? 'ON' : 'OFF'}`);
+    }
     if (S.isHost) {
       if (S.phase === 'clear') {
         const m = /^Digit([1-9])$/.exec(e.code);

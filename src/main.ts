@@ -112,6 +112,9 @@ function bindSettings(): void {
   const vc = $<HTMLInputElement>('set-voiceon');
   vc.checked = settings.voice;
   vc.addEventListener('change', () => { settings.voice = vc.checked; saveSettings(); });
+  const tp = $<HTMLInputElement>('set-third');
+  tp.checked = settings.thirdPerson;
+  tp.addEventListener('change', () => { settings.thirdPerson = tp.checked; saveSettings(); });
 }
 
 initInput();
