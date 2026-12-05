@@ -4,7 +4,7 @@ import { audioMonsters, footstep, setListener, type MonsterAudio } from './audio
 import { EYE, WALL_H } from './config';
 import { camera, flash, scene, setFlashLevel } from './gfx';
 import { getHurt, screenFlash } from './hud';
-import { getCull, getLamps, getPool, getRooms } from './scene';
+import { getCull, getLamps, getPool, getPress, getRooms } from './scene';
 import { settings } from './settings';
 import { S } from './state';
 import type { MonsterKind } from './types';
@@ -83,10 +83,12 @@ export function flareFx(x: number, z: number): void {
 let flashLevel = -1;
 let stepT = 0;
 let entryAnimT = 0;
+let pressT = 0;
 let myAvatar: { actor: Actor; idx: number; lx: number; lz: number } | null = null;
 const _lookDir = new THREE.Vector3();
 
 export function triggerEntryAnim(): void { entryAnimT = 1.4; }
+export function triggerExtractPress(): void { pressT = 1.15; }
 
 /** First-person R.E.P.O. Semibot grabber hand + glowing tractor-beam attached to the camera. */
 const fpHand = ((): {
@@ -265,6 +267,27 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
     light.intensity = l.base * lampF[s.i];
   });
 
+  /* ---- extraction pad hydraulic press ---- */
+  const press = getPress();
+  let pressShake = 0;
+  if (press) {
+    if (pressT > 0) {
+      pressT = Math.max(0, pressT - dt);
+      if (pressT > 0.8) {
+        const u = (1.15 - pressT) / 0.35;
+        press.position.y = 3.05 - 2.63 * u * u;
+      } else if (pressT > 0.45) {
+        press.position.y = 0.42;
+        if (pressT > 0.68 && Math.hypot(me.x - 5, me.z - 5) < 15) pressShake = 0.04;
+      } else {
+        const u = pressT / 0.45;
+        press.position.y = 3.05 - 2.63 * u;
+      }
+    } else {
+      press.position.y = 3.05;
+    }
+  }
+
   /* ---- flare burst ---- */
   if (flareT > 0) {
     flareT = Math.max(0, flareT - dt * 1.4);
@@ -347,7 +370,7 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
     if (target) { cx = target.x; cz = target.z; cy = EYE; cyaw = target.yaw; }
   }
   camera.position.set(cx, cy, cz);
-  const sh = hurt * 0.05;
+  const sh = hurt * 0.05 + pressShake;
   const spectating = !me.alive && cy === EYE;
   camera.rotation.set(
     (spectating ? 0 : me.pitch - 0.12 * entryE) + (Math.random() - 0.5) * sh,

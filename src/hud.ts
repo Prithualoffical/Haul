@@ -28,25 +28,33 @@ let shopBuilt = false;
 let titleTimer = 0;
 let transTimer1 = 0;
 let transTimer2 = 0;
+let crashTimer = 0;
+let toastTimer = 0;
 let wasClear = false;
+const lastOwned: Partial<Record<ShopKey, number>> = {};
 export const getHurt = (): number => hurt;
 export function screenFlash(a: number): void { flashA = Math.max(flashA, a); }
 
-function playTransition(sub: string, title: string, onMid?: () => void): void {
+function playTransition(sub: string, title: string, onMid?: () => void, crash = false): void {
   const el = $('transition');
   const txt = $('transText');
   window.clearTimeout(transTimer1);
   window.clearTimeout(transTimer2);
+  window.clearTimeout(crashTimer);
   txt.innerHTML = `<small>${sub}</small>${title}`;
   el.style.display = 'flex';
-  el.classList.remove('closed');
+  el.classList.remove('closed', 'crashing');
   void el.offsetWidth;
   el.classList.add('closed');
+  if (crash) {
+    el.classList.add('crashing');
+    crashTimer = window.setTimeout(() => playSfx('break'), 540);
+  }
   transTimer1 = window.setTimeout(() => {
     if (onMid) onMid();
-    el.classList.remove('closed');
+    el.classList.remove('closed', 'crashing');
     transTimer2 = window.setTimeout(() => { el.style.display = 'none'; }, 760);
-  }, 760);
+  }, crash ? 1050 : 760);
 }
 
 /** Big location card shown for a few seconds at the start of every level. */
@@ -87,8 +95,22 @@ function updateShop(): void {
   for (const b of Array.from($('shopitems').children) as HTMLElement[]) {
     const key = b.dataset['key'] as ShopKey;
     const price = priceOf(key);
+    const owned = ownedOf(key);
+    const prev = lastOwned[key];
+    if (prev !== undefined && owned > prev) {
+      b.classList.remove('buying');
+      void b.offsetWidth;
+      b.classList.add('buying');
+      const item = SHOP.find(s => s.key === key);
+      const toast = $('buyToast');
+      toast.textContent = `EQUIPPED ${item ? item.name.toUpperCase() : key.toUpperCase()}!`;
+      toast.classList.add('show');
+      window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(() => toast.classList.remove('show'), 1400);
+    }
+    lastOwned[key] = owned;
     const sp = b.querySelector('.sp');
-    if (sp) sp.textContent = `$${price}  (${ownedOf(key)})`;
+    if (sp) sp.textContent = `$${price}  (${owned})`;
     b.classList.toggle('poor', S.wallet < price);
     (b as HTMLButtonElement).disabled = !S.isHost;
   }
@@ -174,11 +196,12 @@ export function updateHUD(dt: number): void {
   const showShop = S.phase === 'clear';
   if (showShop && !wasClear) {
     wasClear = true;
-    playTransition('EXTRACTION COMPLETE', 'HEADING TO SAFEHOUSE SHOP', () => {
+    for (const s of SHOP) lastOwned[s.key] = ownedOf(s.key);
+    playTransition('EXTRACTION COMPLETE', 'CRASH LANDING AT SAFEHOUSE SHOP', () => {
       if (S.phase !== 'clear') return;
       $('shop').style.display = 'flex';
       requestAnimationFrame(() => $('shop').classList.add('open'));
-    });
+    }, true);
   } else if (!showShop && wasClear) {
     wasClear = false;
     $('shop').classList.remove('open');

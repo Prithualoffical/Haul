@@ -8,7 +8,7 @@ import { sendToHost } from './net';
 import { buildLevelScene } from './scene';
 import { maxHealth, newPlayer, S } from './state';
 import type { LvlMsg, ServerMsg, SnapMsg } from './types';
-import { flareFx, triggerEntryAnim } from './visuals';
+import { flareFx, triggerEntryAnim, triggerExtractPress } from './visuals';
 
 function isServerMsg(d: unknown): d is ServerMsg {
   if (typeof d !== 'object' || d === null) return false;
@@ -23,6 +23,7 @@ export function onServerMsg(d: unknown, begin: () => void): void {
   else {
     if (d.m) feed(d.m);
     if (d.sfx) playSfx(d.sfx);
+    if (d.sfx === 'extract') triggerExtractPress();
     if (d.fx) flareFx(d.fx[0], d.fx[1]);
   }
 }

@@ -14,7 +14,7 @@ export interface LampRT {
   base: number; flicker: boolean; phase: number;
 }
 export interface RoomRT { group: THREE.Group; x1: number; z1: number; x2: number; z2: number }
-export interface LevelScene { group: THREE.Group; lamps: LampRT[]; pool: THREE.PointLight[]; rooms: RoomRT[]; cull: number }
+export interface LevelScene { group: THREE.Group; lamps: LampRT[]; pool: THREE.PointLight[]; rooms: RoomRT[]; cull: number; press: THREE.Group }
 export const LIGHT_POOL = 6;
 
 let current: LevelScene | null = null;
@@ -27,6 +27,7 @@ export function getLamps(): LampRT[] { return current ? current.lamps : []; }
 export function getPool(): THREE.PointLight[] { return current ? current.pool : []; }
 export function getRooms(): RoomRT[] { return current ? current.rooms : []; }
 export function getCull(): number { return current ? current.cull : 40; }
+export function getPress(): THREE.Group | null { return current ? current.press : null; }
 
 const FLOOR: Record<ThemeId, { tex: keyof Textures; tint: number; rough: number }> = {
   dock:      { tex: 'concrete', tint: 0xb0b0a8, rough: 0.95 },
@@ -255,7 +256,27 @@ export function buildLevelScene(map: MapData): LevelScene {
   padLight.position.set(pcx, 2.6, pcz);
   group.add(padLight);
 
+  /* ---- R.E.P.O.-style hydraulic extraction press above the pad ---- */
+  const press = new THREE.Group();
+  press.position.set(pcx, 3.05, pcz);
+  const pressMetal = lvl(new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.55, metalness: 0.65 }));
+  const pressHazard = lvl(new THREE.MeshStandardMaterial({ color: 0xd9a020, roughness: 0.6, metalness: 0.3 }));
+  const pressGlow = lvl(new THREE.MeshBasicMaterial({ color: new THREE.Color(0x30ff90).multiplyScalar(1.8) }));
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.5, 0.34, pd - 0.5), pressMetal);
+  plate.castShadow = true;
+  press.add(plate);
+  const rim = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.38, 0.08, pd - 0.38), pressHazard);
+  rim.position.y = -0.14;
+  press.add(rim);
+  const core = new THREE.Mesh(new THREE.BoxGeometry(pw - 1.2, 0.05, pd - 1.2), pressGlow);
+  core.position.y = -0.19;
+  press.add(core);
+  const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 3.0, 14), pressMetal);
+  piston.position.y = 1.6;
+  press.add(piston);
+  startGroup.add(press);
+
   scene.add(group);
-  current = { group, lamps, pool, rooms, cull: cullDistance(look) };
+  current = { group, lamps, pool, rooms, cull: cullDistance(look), press };
   return current;
 }

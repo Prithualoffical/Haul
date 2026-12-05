@@ -18,7 +18,7 @@ import type {
   InputMsg, Item, LvlMsg, MapData, MapKind, Monster, MonsterKind, Player, Sfx, SnapMsg,
 } from './types';
 import { clamp, dirFrom, finite, r2, r3 } from './util';
-import { flareFx, triggerEntryAnim } from './visuals';
+import { flareFx, triggerEntryAnim, triggerExtractPress } from './visuals';
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -29,6 +29,7 @@ const _dir = new THREE.Vector3();
 export function say(text: string, sfx?: Sfx, fx?: [number, number]): void {
   feed(text);
   if (sfx) playSfx(sfx);
+  if (sfx === 'extract') triggerExtractPress();
   if (fx) flareFx(fx[0], fx[1]);
   sendAll({ t: 'msg', m: text, sfx, fx });
 }
