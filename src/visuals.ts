@@ -80,6 +80,54 @@ export function flareFx(x: number, z: number): void {
 
 let flashLevel = -1;
 let stepT = 0;
+let entryAnimT = 0;
+
+export function triggerEntryAnim(): void { entryAnimT = 1.4; }
+
+/** First-person R.E.P.O. Semibot grabber hand + glowing tractor-beam attached to the camera. */
+const fpHand = ((): {
+  group: THREE.Group; beam: THREE.Mesh; clawMat: THREE.MeshBasicMaterial;
+} => {
+  const g = new THREE.Group();
+  const armMat = new THREE.MeshStandardMaterial({ color: 0x3a7bd5, roughness: 0.45, metalness: 0.25 });
+  const darkMat = new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.7, metalness: 0.35 });
+  const clawMat = new THREE.MeshBasicMaterial({ color: 0x44ffcc });
+
+  const arm = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.22, 6, 10), armMat);
+  arm.rotation.x = Math.PI / 2 - 0.2;
+  arm.position.set(0, -0.04, 0.08);
+  g.add(arm);
+
+  const wrist = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 0.04, 10), darkMat);
+  wrist.rotation.x = Math.PI / 2;
+  wrist.position.set(0, 0, -0.05);
+  g.add(wrist);
+
+  for (const s of [-1, 1]) {
+    const finger = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 0.09), darkMat);
+    finger.position.set(s * 0.035, 0.01, -0.11);
+    finger.rotation.y = -s * 0.25;
+    g.add(finger);
+  }
+  const emitter = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 6), clawMat);
+  emitter.position.set(0, 0, -0.09);
+  g.add(emitter);
+
+  const beamGeo = new THREE.ConeGeometry(0.16, 1.4, 12, 1, true);
+  beamGeo.translate(0, -0.7, 0);
+  beamGeo.rotateX(Math.PI / 2);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0x44ffcc, transparent: true, opacity: 0.16, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+  const beam = new THREE.Mesh(beamGeo, beamMat);
+  beam.position.set(0, 0, -0.1);
+  beam.visible = false;
+  g.add(beam);
+
+  g.position.set(0.28, -0.24, -0.38);
+  camera.add(g);
+  return { group: g, beam, clawMat };
+})();
 
 interface Other { id: string; x: number; z: number; yaw: number; alive: boolean; idx: number }
 function othersList(): Other[] {
@@ -230,10 +278,27 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
     if (stepT <= 0) { footstep(me.mv === 2); stepT = me.mv === 2 ? 0.3 : 0.5; }
   } else stepT = 0;
 
-  /* ---- camera: head bob, damage shake, and spectating a living teammate when dead ---- */
+  /* ---- first-person R.E.P.O. grabber hand ---- */
+  fpHand.group.visible = me.alive && S.phase === 'play';
+  if (fpHand.group.visible) {
+    const reachZ = me.grab ? -0.52 : -0.38;
+    const bobX = me.mv ? Math.sin(t * (me.mv === 2 ? 14 : 9) * 0.5) * 0.018 : 0;
+    const bobY = me.mv ? Math.abs(Math.sin(t * (me.mv === 2 ? 14 : 9))) * 0.022 : Math.sin(t * 2) * 0.004;
+    fpHand.group.position.x += (0.28 + bobX - fpHand.group.position.x) * Math.min(1, dt * 12);
+    fpHand.group.position.y += (-0.24 + bobY - fpHand.group.position.y) * Math.min(1, dt * 12);
+    fpHand.group.position.z += (reachZ - fpHand.group.position.z) * Math.min(1, dt * 14);
+    fpHand.beam.visible = me.grab;
+    fpHand.clawMat.color.setHex(me.held ? 0x66ff88 : me.grab ? 0x44e5ff : 0x2a8877);
+  }
+
+  /* ---- camera: head bob, building entry dolly, damage shake, and spectating ---- */
+  if (entryAnimT > 0) entryAnimT = Math.max(0, entryAnimT - dt);
+  const entryE = entryAnimT > 0 ? Math.pow(entryAnimT / 1.4, 2) : 0;
   const hurt = getHurt();
   const bob = me.alive && me.mv ? Math.sin(t * (me.mv === 2 ? 14 : 9)) * 0.035 : 0;
-  let cx = me.x, cz = me.z, cy = me.alive ? EYE + 0.05 + bob : 0.35, cyaw = me.yaw;
+  const entryStep = entryE > 0 ? Math.abs(Math.sin(entryAnimT * 10)) * 0.04 * entryE : 0;
+  let cx = me.x + Math.sin(me.yaw) * 1.1 * entryE, cz = me.z + Math.cos(me.yaw) * 1.1 * entryE;
+  let cy = me.alive ? EYE + 0.05 + bob + entryStep + 0.18 * entryE : 0.35, cyaw = me.yaw;
   if (!me.alive) {
     const target = others.find(o => o.alive);
     if (target) { cx = target.x; cz = target.z; cy = EYE; cyaw = target.yaw; }
@@ -242,7 +307,7 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
   const sh = hurt * 0.05;
   const spectating = !me.alive && cy === EYE;
   camera.rotation.set(
-    (spectating ? 0 : me.pitch) + (Math.random() - 0.5) * sh,
+    (spectating ? 0 : me.pitch - 0.12 * entryE) + (Math.random() - 0.5) * sh,
     cyaw + (Math.random() - 0.5) * sh,
     me.alive || spectating ? 0 : 0.8,
   );

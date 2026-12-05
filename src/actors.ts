@@ -40,75 +40,126 @@ const beamMat = new THREE.MeshBasicMaterial({
 
 export function makeAvatar(idx: number): Actor {
   const group = new THREE.Group();
+  const body = new THREE.Group();
+  group.add(body);
+
   const col = AV_COLORS[idx % AV_COLORS.length];
-  const suit = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45, metalness: 0.25 });
+  const suit = new THREE.MeshStandardMaterial({ color: col, roughness: 0.42, metalness: 0.25 });
   const dark = new THREE.MeshStandardMaterial({ color: 0x1c1e24, roughness: 0.7, metalness: 0.35 });
   const white = new THREE.MeshStandardMaterial({ color: 0xf4f6f8, roughness: 0.25 });
-  const pupil = new THREE.MeshStandardMaterial({ color: 0x090a0d, roughness: 0.2 });
+  const pupilMat = new THREE.MeshStandardMaterial({ color: 0x090a0d, roughness: 0.2 });
   const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff2c0).multiplyScalar(3) });
   const led = new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(2.4) });
 
   // R.E.P.O. Semibot: rounded capsule torso + collar
-  part(group, new THREE.CapsuleGeometry(0.24, 0.42, 8, 14), suit, 0, 0.92, 0);
-  part(group, new THREE.CylinderGeometry(0.18, 0.21, 0.07, 14), dark, 0, 1.33, 0);
+  part(body, new THREE.CapsuleGeometry(0.24, 0.42, 8, 14), suit, 0, 0.92, 0);
+  part(body, new THREE.CylinderGeometry(0.18, 0.21, 0.07, 14), dark, 0, 1.33, 0);
 
   // Rear battery pack + status LED
-  part(group, new THREE.BoxGeometry(0.28, 0.34, 0.14), dark, 0, 0.96, 0.23);
-  part(group, new THREE.SphereGeometry(0.032, 8, 6), led, 0, 1.06, 0.31);
+  part(body, new THREE.BoxGeometry(0.28, 0.34, 0.14), dark, 0, 0.96, 0.23);
+  part(body, new THREE.SphereGeometry(0.032, 8, 6), led, 0, 1.06, 0.31);
 
-  // Hinged lower jaw (opens when moving/talking)
+  // Hinged lower jaw (hinged at back of neck so the whole mouth opens like R.E.P.O.)
   const jawPivot = new THREE.Group();
-  jawPivot.position.set(0, 1.44, 0.04);
-  group.add(jawPivot);
-  part(jawPivot, new THREE.CylinderGeometry(0.215, 0.17, 0.11, 16), suit, 0, -0.04, -0.04);
-  part(jawPivot, new THREE.CylinderGeometry(0.19, 0.19, 0.03, 14), dark, 0, 0.015, -0.04);
+  jawPivot.position.set(0, 1.44, 0.14);
+  body.add(jawPivot);
+  part(jawPivot, new THREE.CylinderGeometry(0.215, 0.17, 0.11, 16), suit, 0, -0.04, -0.14);
+  part(jawPivot, new THREE.CylinderGeometry(0.19, 0.19, 0.03, 14), dark, 0, 0.015, -0.14);
 
-  // Upper cranium + dome + antenna
+  // Hinged upper cranium + dome + springy antenna
+  const headPivot = new THREE.Group();
+  headPivot.position.set(0, 1.46, 0.14);
+  body.add(headPivot);
   const head = new THREE.Group();
-  head.position.set(0, 1.54, 0);
-  group.add(head);
+  head.position.set(0, 0.08, -0.14);
+  headPivot.add(head);
   part(head, new THREE.CylinderGeometry(0.225, 0.225, 0.16, 16), suit, 0, 0, 0);
   part(head, new THREE.SphereGeometry(0.225, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), suit, 0, 0.08, 0);
-  part(head, new THREE.CylinderGeometry(0.016, 0.022, 0.18, 8), dark, 0, 0.36, 0.02);
-  part(head, new THREE.SphereGeometry(0.036, 8, 8), led, 0, 0.46, 0.02);
+  part(head, new THREE.CylinderGeometry(0.19, 0.19, 0.02, 14), dark, 0, -0.08, 0);
 
-  // Big expressive R.E.P.O. googly eyes
+  const antPivot = new THREE.Group();
+  antPivot.position.set(0, 0.28, 0.02);
+  head.add(antPivot);
+  part(antPivot, new THREE.CylinderGeometry(0.016, 0.022, 0.18, 8), dark, 0, 0.09, 0);
+  part(antPivot, new THREE.SphereGeometry(0.036, 8, 8), led, 0, 0.19, 0);
+
+  // Big expressive R.E.P.O. googly eyes with blinking lids & jittering pupils
+  const pupils: THREE.Mesh[] = [];
+  const lids: THREE.Mesh[] = [];
   for (const s of [-1, 1]) {
     part(head, new THREE.CylinderGeometry(0.088, 0.088, 0.04, 12), dark, s * 0.105, 0.03, -0.19).rotation.x = Math.PI / 2;
     part(head, new THREE.SphereGeometry(0.08, 12, 10), white, s * 0.105, 0.03, -0.21);
-    part(head, new THREE.SphereGeometry(0.036, 8, 8), pupil, s * 0.105, 0.03, -0.275);
+    const pup = part(head, new THREE.SphereGeometry(0.036, 8, 8), pupilMat, s * 0.105, 0.03, -0.275);
+    pupils.push(pup);
+    const lid = part(head, new THREE.SphereGeometry(0.083, 10, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), suit, s * 0.105, 0.03, -0.21);
+    lid.rotation.x = -Math.PI * 0.55;
+    lids.push(lid);
   }
 
   // Stubby capsule legs
-  const legL = new THREE.Group(); legL.position.set(-0.13, 0.52, 0); group.add(legL);
+  const legL = new THREE.Group(); legL.position.set(-0.13, 0.52, 0); body.add(legL);
   part(legL, new THREE.CapsuleGeometry(0.085, 0.32, 6, 10), dark, 0, -0.22, 0);
-  const legR = new THREE.Group(); legR.position.set(0.13, 0.52, 0); group.add(legR);
+  const legR = new THREE.Group(); legR.position.set(0.13, 0.52, 0); body.add(legR);
   part(legR, new THREE.CapsuleGeometry(0.085, 0.32, 6, 10), dark, 0, -0.22, 0);
 
   // Stubby capsule arms + flashlight on right hand
-  const armL = new THREE.Group(); armL.position.set(-0.31, 1.14, 0); group.add(armL);
+  const armL = new THREE.Group(); armL.position.set(-0.31, 1.14, 0); body.add(armL);
   part(armL, new THREE.CapsuleGeometry(0.065, 0.32, 6, 10), suit, 0, -0.2, 0);
-  const armR = new THREE.Group(); armR.position.set(0.31, 1.14, 0); group.add(armR);
+  const armR = new THREE.Group(); armR.position.set(0.31, 1.14, 0); body.add(armR);
   part(armR, new THREE.CapsuleGeometry(0.065, 0.32, 6, 10), suit, 0, -0.2, 0);
 
   part(armR, new THREE.CylinderGeometry(0.04, 0.05, 0.2, 8), dark, 0, -0.4, -0.12).rotation.x = Math.PI / 2;
   part(armR, new THREE.SphereGeometry(0.04, 8, 6), glow, 0, -0.4, -0.24);              // flashlight lens
   const beam = new THREE.Mesh(beamGeo, beamMat);
   beam.position.set(0.31, 0.96, -0.3);
-  group.add(beam);
+  body.add(beam);
 
-  let phase = 0;
+  let phase = Math.random() * 6;
+  let blinkT = 1.5 + Math.random() * 3;
   return {
     group, beam,
-    animate(dt, speed) {
-      phase += dt * (3.5 + speed * 1.8);
-      const k = Math.min(1, speed / 3);
-      const s = Math.sin(phase) * 0.75 * k;
+    animate(dt, speed, alert) {
+      phase += dt * (3.8 + speed * 2.1);
+      const k = Math.min(1, speed / 3.6);
+      const sprint = Math.max(0, Math.min(1, (speed - 3.8) / 2.4));
+      const s = Math.sin(phase) * (0.8 + sprint * 0.25) * k;
+
+      // R.E.P.O. bouncy waddle + squash-and-stretch + forward lean
+      const bounce = Math.abs(Math.sin(phase));
+      body.position.y = bounce * 0.07 * k;
+      body.rotation.z = Math.sin(phase) * 0.09 * k;
+      body.rotation.x = -0.14 * k - 0.1 * sprint;
+      const sy = 1 + (bounce - 0.5) * 0.08 * k;
+      const sx = 1 / Math.sqrt(sy);
+      body.scale.set(sx, sy, sx);
+
+      // Waddling legs & swinging arms (arms reach out when grabbing/alert)
       legL.rotation.x = s; legR.rotation.x = -s;
-      armL.rotation.x = -s * 0.85; armR.rotation.x = -0.9 + s * 0.1;
-      // subtle chattering jaw when moving
-      jawPivot.rotation.x = k > 0.1 ? (0.08 + Math.abs(Math.sin(phase * 1.7)) * 0.22 * k) : 0.04;
-      head.position.y = 1.54 + Math.abs(Math.sin(phase)) * 0.025 * k;
+      legL.rotation.z = -Math.max(0, Math.sin(phase)) * 0.12 * k;
+      legR.rotation.z = Math.max(0, -Math.sin(phase)) * 0.12 * k;
+      const reach = alert ? -1.15 : 0;
+      armL.rotation.x += (reach - s * 0.95 - armL.rotation.x) * Math.min(1, dt * 10);
+      armR.rotation.x += ((alert ? -1.15 : -0.85) + s * 0.18 - armR.rotation.x) * Math.min(1, dt * 10);
+
+      // Hinged cranium + chattering jaw (authentic R.E.P.O. mouth hinge)
+      const chatter = k > 0.1 ? (0.06 + Math.abs(Math.sin(phase * 1.9)) * (0.22 + sprint * 0.15) * k) : 0.02;
+      headPivot.rotation.x = chatter * 0.65;
+      jawPivot.rotation.x = -chatter * 0.55;
+
+      // Springy antenna sway
+      antPivot.rotation.x = 0.18 * k + Math.sin(phase * 1.5 - 0.6) * 0.25 * k;
+      antPivot.rotation.z = Math.cos(phase) * 0.18 * k;
+
+      // Googly eye pupil jitter + periodic blinking
+      const lookX = Math.sin(phase * 0.37) * 0.014;
+      const lookY = Math.cos(phase * 0.53) * 0.01;
+      pupils[0].position.set(-0.105 + lookX, 0.03 + lookY, -0.275);
+      pupils[1].position.set(0.105 + lookX, 0.03 + lookY, -0.275);
+
+      blinkT -= dt;
+      if (blinkT < -0.12) blinkT = 2.2 + Math.random() * 3.5;
+      const blinking = blinkT < 0;
+      for (const lid of lids) lid.rotation.x = blinking ? 0.15 : -Math.PI * 0.55;
     },
   };
 }

@@ -18,7 +18,7 @@ import type {
   InputMsg, Item, LvlMsg, MapData, MapKind, Monster, MonsterKind, Player, Sfx, SnapMsg,
 } from './types';
 import { clamp, dirFrom, finite, r2, r3 } from './util';
-import { flareFx } from './visuals';
+import { flareFx, triggerEntryAnim } from './visuals';
 
 const _eye = new THREE.Vector3();
 const _dir = new THREE.Vector3();
@@ -196,6 +196,7 @@ export function hostLoadLevel(n: number): void {
   broadcastLevel();
   feed(`LEVEL ${n} - ${map.name} - quota $${S.quota}`);
   showTitle(n, map.name, MAP_KINDS[map.kind].tag);
+  triggerEntryAnim();
 }
 
 /* ---- between-level shop (host only; the wallet is shared by the team) ---- */

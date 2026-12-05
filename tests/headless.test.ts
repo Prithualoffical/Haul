@@ -129,7 +129,7 @@ const seen: string[] = [];
 for (let L = 1; L <= 40; L++) { sim.hostLoadLevel(L); seen.push(S.map!.kind); }
 ok(seen.every((k, i) => i === 0 || k !== seen[i - 1]), 'never the same location twice in a row');
 ok(new Set(seen).size === MAP_KIND_LIST.length, `all ${MAP_KIND_LIST.length} locations get played (${[...new Set(seen)].join(',')})`);
-for (const kind of MAP_KIND_LIST) { fresh(1, kind); ok(S.map!.size === 65 && S.map!.n === 5, `${kind} is a large 65 m map`); }
+for (const kind of MAP_KIND_LIST) { fresh(1, kind); ok(S.map!.size === 96 && S.map!.n === 6, `${kind} is a large 96 m map`); }
 
 // 9) monsters never get stuck outside the map over a long chase
 fresh(1, 'warehouse'); me = S.me!; S.levelTime = 99; let out = 0;

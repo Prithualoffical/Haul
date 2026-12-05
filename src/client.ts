@@ -8,7 +8,7 @@ import { sendToHost } from './net';
 import { buildLevelScene } from './scene';
 import { maxHealth, newPlayer, S } from './state';
 import type { LvlMsg, ServerMsg, SnapMsg } from './types';
-import { flareFx } from './visuals';
+import { flareFx, triggerEntryAnim } from './visuals';
 
 function isServerMsg(d: unknown): d is ServerMsg {
   if (typeof d !== 'object' || d === null) return false;
@@ -52,6 +52,7 @@ function applyLevel(d: LvlMsg, begin: () => void): void {
   begin();
   feed(`LEVEL ${d.L} - ${map.name} - quota $${d.q}`);
   showTitle(d.L, map.name, MAP_KINDS[map.kind].tag);
+  triggerEntryAnim();
 }
 
 function applySnapshot(d: SnapMsg): void {

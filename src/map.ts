@@ -41,56 +41,61 @@ interface KindDef {
   wide: number;
 }
 
-/** layout[rx][rz]; the start room is always [0][0] (the extraction pad sits in its corner). All maps are 5x5 rooms = 65 m. */
+/** layout[rx][rz]; the start room is always [0][0] (the extraction pad sits in its corner). All maps are 6x6 rooms = 96 m. */
 export const MAP_KINDS: Record<MapKind, KindDef> = {
   manor: {
     name: 'Blackwood Manor', tag: 'A century-old estate. Something still lives here.', wide: 0.2,
     layout: [
-      ['dock', 'library', 'gallery', 'bedroom', 'server'],
-      ['kitchen', 'hall', 'library', 'gallery', 'bedroom'],
-      ['boiler', 'bedroom', 'hall', 'kitchen', 'cellar'],
-      ['storage', 'gallery', 'bedroom', 'library', 'boiler'],
-      ['cellar', 'server', 'boiler', 'hall', 'vault'],
+      ['dock', 'library', 'gallery', 'bedroom', 'server', 'office'],
+      ['kitchen', 'hall', 'library', 'gallery', 'bedroom', 'storage'],
+      ['boiler', 'bedroom', 'hall', 'kitchen', 'cellar', 'library'],
+      ['storage', 'gallery', 'bedroom', 'library', 'boiler', 'gallery'],
+      ['cellar', 'server', 'boiler', 'hall', 'bedroom', 'server'],
+      ['office', 'storage', 'cellar', 'boiler', 'hall', 'vault'],
     ],
   },
   asylum: {
     name: 'Saint Mercy Asylum', tag: 'The patients never left.', wide: 0.15,
     layout: [
-      ['reception', 'ward', 'office', 'ward', 'morgue'],
-      ['cafeteria', 'hall', 'ward', 'library', 'cellar'],
-      ['ward', 'chapel', 'hall', 'ward', 'storage'],
-      ['office', 'ward', 'cafeteria', 'chapel', 'boiler'],
-      ['morgue', 'cellar', 'ward', 'storage', 'vault'],
+      ['reception', 'ward', 'office', 'ward', 'morgue', 'chapel'],
+      ['cafeteria', 'hall', 'ward', 'library', 'cellar', 'ward'],
+      ['ward', 'chapel', 'hall', 'ward', 'storage', 'office'],
+      ['office', 'ward', 'cafeteria', 'chapel', 'boiler', 'ward'],
+      ['morgue', 'cellar', 'ward', 'storage', 'cafeteria', 'morgue'],
+      ['chapel', 'office', 'boiler', 'ward', 'storage', 'vault'],
     ],
   },
   facility: {
     name: 'Kepler Research Facility', tag: 'Containment failed. Nobody is answering the radio.', wide: 0.35,
     layout: [
-      ['airlock', 'lab', 'storage', 'lab', 'server'],
-      ['office', 'lab', 'server', 'lab', 'cellar'],
-      ['boiler', 'hall', 'lab', 'server', 'storage'],
-      ['storage', 'server', 'office', 'lab', 'lab'],
-      ['cellar', 'storage', 'lab', 'server', 'vault'],
+      ['airlock', 'lab', 'storage', 'lab', 'server', 'office'],
+      ['office', 'lab', 'server', 'lab', 'cellar', 'lab'],
+      ['boiler', 'hall', 'lab', 'server', 'storage', 'freezer'],
+      ['storage', 'server', 'office', 'lab', 'lab', 'server'],
+      ['cellar', 'storage', 'lab', 'server', 'boiler', 'lab'],
+      ['office', 'freezer', 'storage', 'lab', 'server', 'vault'],
     ],
   },
   warehouse: {
     name: 'Port 9 Cargo Terminal', tag: 'Endless aisles. Plenty of places to hide - for both of you.', wide: 0.75,
     layout: [
-      ['dock', 'garage', 'storage', 'storage', 'freezer'],
-      ['locker', 'storage', 'garage', 'storage', 'storage'],
-      ['storage', 'garage', 'storage', 'freezer', 'boiler'],
-      ['office', 'storage', 'locker', 'storage', 'garage'],
-      ['freezer', 'storage', 'garage', 'boiler', 'vault'],
+      ['dock', 'garage', 'storage', 'storage', 'freezer', 'locker'],
+      ['locker', 'storage', 'garage', 'storage', 'storage', 'garage'],
+      ['storage', 'garage', 'storage', 'freezer', 'boiler', 'storage'],
+      ['office', 'storage', 'locker', 'storage', 'garage', 'freezer'],
+      ['freezer', 'storage', 'garage', 'boiler', 'storage', 'office'],
+      ['locker', 'office', 'storage', 'garage', 'boiler', 'vault'],
     ],
   },
   hotel: {
     name: 'Grand Ostara Hotel', tag: 'Checkout time was 1987.', wide: 0.08,
     layout: [
-      ['lobby', 'bar', 'suite', 'suite', 'laundry'],
-      ['ballroom', 'kitchen', 'suite', 'suite', 'suite'],
-      ['bar', 'ballroom', 'hall', 'suite', 'laundry'],
-      ['kitchen', 'suite', 'suite', 'ballroom', 'suite'],
-      ['laundry', 'suite', 'bar', 'suite', 'vault'],
+      ['lobby', 'bar', 'suite', 'suite', 'laundry', 'office'],
+      ['ballroom', 'kitchen', 'suite', 'suite', 'suite', 'bar'],
+      ['bar', 'ballroom', 'hall', 'suite', 'laundry', 'suite'],
+      ['kitchen', 'suite', 'suite', 'ballroom', 'suite', 'laundry'],
+      ['laundry', 'suite', 'bar', 'suite', 'hall', 'suite'],
+      ['office', 'kitchen', 'suite', 'bar', 'ballroom', 'vault'],
     ],
   },
 };
@@ -136,7 +141,7 @@ const SPECS: Record<ThemeId, Spec[]> = {
   laundry:   [{ kind: 'barrel', n: [2, 3], mode: 'wall' }, { kind: 'counter', n: [1, 2], mode: 'wall' }, { kind: 'crate', n: [1, 2], mode: 'free' }, { kind: 'boiler', n: [1, 2], mode: 'free' }],
 };
 
-const WIDE_W = 7;
+const WIDE_W = 8;
 
 const overlap = (a: Rect, b: Rect, m: number): boolean =>
   a.x1 < b.x2 + m && a.x2 > b.x1 - m && a.z1 < b.z2 + m && a.z2 > b.z1 - m;

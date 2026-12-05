@@ -1,6 +1,6 @@
 import type { Difficulty, ItemDef, MonsterKind } from './types';
 
-export const ROOM = 13;
+export const ROOM = 16;
 export const WALL_H = 3.5;
 export const WALL_T = 0.6;
 export const DOOR_W = 3;

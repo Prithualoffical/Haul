@@ -47,7 +47,16 @@
   #bigmap{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.55);z-index:15;pointer-events:none}
   #bigmap canvas{width:min(80vh,80vw);height:min(80vh,80vw);box-shadow:0 0 40px #000}
 
-  #shop{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:rgba(0,0,0,.72);pointer-events:auto}
+  #shop{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;gap:8px;background:radial-gradient(ellipse at center,rgba(32,24,14,.84) 0%,rgba(6,8,10,.92) 100%);pointer-events:auto;opacity:0;transform:translateY(18px) scale(.98);transition:opacity .45s ease,transform .45s cubic-bezier(.22,.8,.24,1)}
+  #shop.open{opacity:1;transform:translateY(0) scale(1)}
+  #transition{position:fixed;inset:0;z-index:25;pointer-events:none;display:none;align-items:center;justify-content:center}
+  .door{position:absolute;top:0;bottom:0;width:50.5%;background:linear-gradient(180deg,#15181d 0%,#0b0d10 100%);border:2px solid #2b313a;box-sizing:border-box;transition:transform .72s cubic-bezier(.22,.8,.24,1)}
+  #doorL{left:0;border-right:3px solid #d9b13a;transform:translateX(-100%)}
+  #doorR{right:0;border-left:3px solid #d9b13a;transform:translateX(100%)}
+  #transition.closed #doorL,#transition.closed #doorR{transform:translateX(0)}
+  #transText{position:relative;z-index:2;text-align:center;letter-spacing:.26em;font-size:20px;color:#e8ece8;text-shadow:0 0 16px #000;opacity:0;transition:opacity .35s ease;padding:14px 24px;background:rgba(0,0,0,.65);border:1px solid #3c434d;border-radius:4px}
+  #transText small{display:block;font-size:12px;letter-spacing:.35em;color:#7ff0a8;margin-bottom:6px}
+  #transition.closed #transText{opacity:1}
   #shop h2{margin:0;letter-spacing:.3em;color:#7ff0a8}
   #wallet{font-size:20px;color:#ffe9a0;margin-bottom:6px}
   #shopitems{display:flex;flex-direction:column;gap:6px;width:min(560px,92vw)}
@@ -159,6 +168,7 @@
   </div>
 </div>
 <div id="bigmap"><canvas id="bigcv" width="640" height="640"></canvas></div>
+<div id="transition"><div id="doorL" class="door"></div><div id="doorR" class="door"></div><div id="transText"></div></div>
 
 <div id="touch">
   <div id="lookzone"></div>

@@ -26,11 +26,32 @@ let flashA = 0;
 let frameN = 0;
 let shopBuilt = false;
 let titleTimer = 0;
+let transTimer1 = 0;
+let transTimer2 = 0;
+let wasClear = false;
 export const getHurt = (): number => hurt;
 export function screenFlash(a: number): void { flashA = Math.max(flashA, a); }
 
+function playTransition(sub: string, title: string, onMid?: () => void): void {
+  const el = $('transition');
+  const txt = $('transText');
+  window.clearTimeout(transTimer1);
+  window.clearTimeout(transTimer2);
+  txt.innerHTML = `<small>${sub}</small>${title}`;
+  el.style.display = 'flex';
+  el.classList.remove('closed');
+  void el.offsetWidth;
+  el.classList.add('closed');
+  transTimer1 = window.setTimeout(() => {
+    if (onMid) onMid();
+    el.classList.remove('closed');
+    transTimer2 = window.setTimeout(() => { el.style.display = 'none'; }, 760);
+  }, 760);
+}
+
 /** Big location card shown for a few seconds at the start of every level. */
 export function showTitle(level: number, name: string, tagline: string): void {
+  playTransition(`LEVEL ${level}`, `ENTERING ${name.toUpperCase()}`);
   const el = $('title');
   el.innerHTML = `<small>LEVEL ${level}</small>${name}<em>${tagline}</em>`;
   el.style.opacity = '1';
@@ -151,7 +172,18 @@ export function updateHUD(dt: number): void {
   $('restartbtn').style.display = S.phase === 'dead' && S.isHost ? 'block' : 'none';
 
   const showShop = S.phase === 'clear';
-  $('shop').style.display = showShop ? 'flex' : 'none';
+  if (showShop && !wasClear) {
+    wasClear = true;
+    playTransition('EXTRACTION COMPLETE', 'HEADING TO SAFEHOUSE SHOP', () => {
+      if (S.phase !== 'clear') return;
+      $('shop').style.display = 'flex';
+      requestAnimationFrame(() => $('shop').classList.add('open'));
+    });
+  } else if (!showShop && wasClear) {
+    wasClear = false;
+    $('shop').classList.remove('open');
+    $('shop').style.display = 'none';
+  }
   if (showShop) updateShop();
 
   markExplored();

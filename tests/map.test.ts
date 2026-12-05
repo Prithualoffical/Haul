@@ -1,6 +1,6 @@
 import { generateMap, roomAt, MAP_KIND_LIST } from '../src/map';
 import { Nav } from '../src/nav';
-import { PAD } from '../src/config';
+import { PAD, ROOM } from '../src/config';
 
 let bad = 0;
 for (const kind of MAP_KIND_LIST) {
@@ -25,7 +25,7 @@ for (const kind of MAP_KIND_LIST) {
     }
     const start = roomAt(m, 5, 5);
     if (!start || start.rx !== 0 || start.rz !== 0) { console.log('start room wrong', kind); bad++; }
-    if (m.rooms.length !== m.n * m.n || m.size !== m.n * 13) { console.log('size mismatch', kind); bad++; }
+    if (m.rooms.length !== m.n * m.n || m.size !== m.n * ROOM) { console.log('size mismatch', kind); bad++; }
     // pad area must be free of solids so the extraction zone is usable
     for (const s2 of m.solids) {
       if (s2.x1 < PAD.x2 && s2.x2 > PAD.x1 && s2.z1 < PAD.z2 && s2.z2 > PAD.z1 && s2.h < 3) { console.log('prop on pad', kind, s); bad++; break; }

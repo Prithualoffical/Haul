@@ -12,7 +12,7 @@ const layouts = new Set(MAP_KIND_LIST.map(k => JSON.stringify(MAP_KINDS[k].layou
 ok(layouts.size === MAP_KIND_LIST.length, 'each location has a unique layout');
 for (const k of MAP_KIND_LIST) {
   const l = MAP_KINDS[k].layout;
-  ok(l.length === 5 && l.every(r => r.length === 5), `${k} is 5x5`);
+  ok(l.length === 6 && l.every(r => r.length === 6), `${k} is 6x6`);
   ok(l.flat().every(t => t in THEMES), `${k} only uses defined themes`);
   const cull = cullDistance(LOOKS[k]);
   // fog transmittance at the cull distance should be tiny (so popping is invisible)
