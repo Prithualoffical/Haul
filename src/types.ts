@@ -2,7 +2,7 @@ import type * as THREE from 'three';
 import type * as CANNON from 'cannon-es';
 import type { Nav } from './nav';
 
-export type Phase = 'play' | 'clear' | 'dead';
+export type Phase = 'play' | 'board' | 'travel' | 'clear' | 'dead';
 export type Difficulty = 'easy' | 'hard' | 'difficult';
 export type Sfx = 'extract' | 'break' | 'death' | 'hit' | 'flare' | 'revive' | 'buy';
 
@@ -68,7 +68,7 @@ export interface Player {
   x: number; z: number; yaw: number; pitch: number;
   hp: number; alive: boolean; stam: number;
   grab: boolean; thrN: number; lastThr: number; wasGrab: boolean;
-  use: boolean; flN: number; lastFl: number;
+  use: boolean; wasUse: boolean; flN: number; lastFl: number;
   cartN: number; lastCart: number;
   held: Item | null; hd: number; mv: number; nt: number;
   inv: number;      // seconds of damage immunity left
@@ -91,7 +91,7 @@ export interface GameState {
   monsters: Monster[]; mview: MonsterView[]; items: Item[];
   cart: Cart;
   map: MapData | null; nav: Nav | null; world: CANNON.World | null;
-  level: number; quota: number; banked: number; phase: Phase; upg: Upgrades;
+  level: number; quota: number; banked: number; phase: Phase; travelT: number; upg: Upgrades;
   wallet: number; flares: number; mapChoice: MapChoice; difficulty: Difficulty; levelTime: number;
   armTime: number; lastSeed: number; explored: Set<number>; showMap: boolean;
 }
@@ -106,7 +106,7 @@ export type SnapPlayer = [string, number, number, number, number, number, number
 /** [x, z, yaw, chasing, kindIndex, stunned] */
 export type SnapMonster = [number, number, number, number, number, number];
 export interface SnapMsg {
-  t: 's'; ph: Phase; b: number; q: number; L: number; up: Upgrades; w: number; fl: number;
+  t: 's'; ph: Phase; tT: number; b: number; q: number; L: number; up: Upgrades; w: number; fl: number;
   p: SnapPlayer[]; i: number[][]; m: SnapMonster[]; c: [number, number, number, number];
 }
 export interface TextMsg { t: 'msg'; m: string; sfx?: Sfx; fx?: [number, number] }

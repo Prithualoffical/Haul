@@ -5,7 +5,8 @@ import { makeItem } from './items';
 import { generateMap, MAP_KINDS } from './map';
 import { Nav } from './nav';
 import { sendToHost } from './net';
-import { buildLevelScene } from './scene';
+import { buildLevelScene, buildShopScene } from './scene';
+import { makeShopNav } from './shop';
 import { maxHealth, newPlayer, S } from './state';
 import type { LvlMsg, ServerMsg, SnapMsg } from './types';
 import { flareFx, triggerEntryAnim, triggerExtractPress } from './visuals';
@@ -59,7 +60,16 @@ function applyLevel(d: LvlMsg, begin: () => void): void {
 function applySnapshot(d: SnapMsg): void {
   const me = S.me;
   if (!me) return;
-  S.phase = d.ph; S.banked = d.b; S.quota = d.q; S.level = d.L; S.upg = d.up; S.wallet = d.w; S.flares = d.fl;
+  const prevPh = S.phase;
+  S.phase = d.ph; S.travelT = d.tT ?? 0; S.banked = d.b; S.quota = d.q; S.level = d.L; S.upg = d.up; S.wallet = d.w; S.flares = d.fl;
+  if (prevPh !== 'travel' && prevPh !== 'clear' && (d.ph === 'travel' || d.ph === 'clear')) {
+    S.items = []; S.mview = [];
+    S.nav = makeShopNav();
+    buildShopScene();
+    me.x = 8.4 + (me.idx % 2) * 1.2;
+    me.z = 13.6 + Math.floor(me.idx / 2) * 0.7;
+    me.yaw = 0; me.pitch = 0;
+  }
   const seen = new Set<string>();
   for (const [id, x, z, yaw, hp, alive, idx, rev] of d.p) {
     if (id === S.myId) { me.hp = hp; me.alive = alive === 1; me.idx = idx; me.rev = rev; }

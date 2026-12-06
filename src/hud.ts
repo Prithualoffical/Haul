@@ -4,7 +4,7 @@ import { BAL, CART_SLOTS, DIFFICULTIES, EYE, SHOP, type ShopKey } from './config
 import { pickItem } from './items';
 import { roomAt } from './map';
 import { drawMap, markExplored } from './minimap';
-import { ownedOf, priceOf } from './shop';
+import { ownedOf, pickRackItem, priceOf } from './shop';
 import { maxHealth, maxStamina, S } from './state';
 import { dirFrom } from './util';
 import { micStatus, speakingNow } from './voice';
@@ -131,9 +131,15 @@ export function updateHUD(dt: number): void {
   $('flashfx').style.opacity = String(flashA);
 
   const diffName = DIFFICULTIES[S.difficulty].name.toUpperCase();
-  $('lvl').textContent = `LEVEL ${S.level} [${diffName}]${S.map ? '  -  ' + S.map.name.toUpperCase() : ''}`;
-  $('quota').textContent = `$${S.banked} / $${S.quota}`;
-  $('qb').style.width = `${Math.min(100, (S.banked / S.quota) * 100)}%`;
+  if (S.phase === 'clear' || S.phase === 'travel') {
+    $('lvl').textContent = `SAFEHOUSE SHOP [${diffName}]`;
+    $('quota').textContent = `WALLET: $${S.wallet}`;
+    $('qb').style.width = '100%';
+  } else {
+    $('lvl').textContent = `LEVEL ${S.level} [${diffName}]${S.map ? '  -  ' + S.map.name.toUpperCase() : ''}`;
+    $('quota').textContent = `$${S.banked} / $${S.quota}`;
+    $('qb').style.width = `${Math.min(100, (S.banked / S.quota) * 100)}%`;
+  }
   $('hpb').style.width = `${Math.max(0, (me.hp / maxHealth()) * 100)}%`;
   $('stb').style.width = `${(me.stam / maxStamina()) * 100}%`;
   $('flares').textContent = `FLARES [F]: ${S.flares}`;
@@ -154,7 +160,8 @@ export function updateHUD(dt: number): void {
 
   dirFrom(me.yaw, me.pitch, dir);
   eye.set(me.x, EYE, me.z);
-  const r = me.alive ? pickItem(eye, dir, 4) : null;
+  const r = me.alive && (S.phase === 'play' || S.phase === 'board') ? pickItem(eye, dir, 4) : null;
+  const rackHit = me.alive && S.phase === 'clear' ? pickRackItem(eye, dir, 4.2) : null;
 
   // revive prompt: nearest dead teammate in reach
   let prompt = '';
@@ -171,18 +178,35 @@ export function updateHUD(dt: number): void {
     }
   }
   if (!prompt && me.alive) {
-    const cartCount = S.items.filter(it => it.state === 0 && it.cartSlot >= 0).length;
-    const driving = S.cart.driverIdx === me.idx;
-    if (driving) {
-      prompt = `[C] Release Carriage (${cartCount}/${CART_SLOTS} items)`;
-    } else if (S.cart.driverIdx < 0 && Math.hypot(S.cart.x - me.x, S.cart.z - me.z) < 2.6) {
-      prompt = `[C] Push Carriage (${cartCount}/${CART_SLOTS} items)`;
+    if (S.phase === 'board') {
+      prompt = 'QUOTA MET! Walk into the Spaceship at the Extraction Pad!';
+    } else if (S.phase === 'travel') {
+      prompt = S.travelT < 2.2 ? 'TRAVELING TO SAFEHOUSE SHOP...' : 'CRASH LANDING!';
+    } else if (S.phase === 'clear') {
+      if (rackHit) {
+        const price = priceOf(rackHit.item.key);
+        prompt = `[E / Click] Buy ${rackHit.item.name} — $${price} (${ownedOf(rackHit.item.key)})`;
+      } else if (me.z > 12.6) {
+        prompt = S.isHost ? '[E / Enter] Launch Spaceship to Next Level' : 'Waiting for host to launch next level...';
+      }
+    } else {
+      const cartCount = S.items.filter(it => it.state === 0 && it.cartSlot >= 0).length;
+      const driving = S.cart.driverIdx === me.idx;
+      if (driving) {
+        prompt = `[C] Release Carriage (${cartCount}/${CART_SLOTS} items)`;
+      } else if (S.cart.driverIdx < 0 && Math.hypot(S.cart.x - me.x, S.cart.z - me.z) < 2.6) {
+        prompt = `[C] Push Carriage (${cartCount}/${CART_SLOTS} items)`;
+      }
     }
   }
   $('prompt').textContent = prompt;
-  $('info').textContent = !prompt && r
-    ? `${r.it.def.name}   $${Math.round(r.it.def.value * r.it.frac)}   (${Math.round(r.it.frac * 100)}% intact, ${r.it.def.mass} kg)`
-    : '';
+  $('info').textContent = rackHit
+    ? `${rackHit.item.desc}  |  Wallet: $${S.wallet}`
+    : S.phase === 'clear' && !prompt
+      ? `Walk to the rack to buy items ($${S.wallet}), or board the Spaceship to continue`
+      : !prompt && r
+        ? `${r.it.def.name}   $${Math.round(r.it.def.value * r.it.frac)}   (${Math.round(r.it.frac * 100)}% intact, ${r.it.def.mass} kg)`
+        : '';
 
   let banner = '';
   if (S.phase === 'dead') {
@@ -193,31 +217,24 @@ export function updateHUD(dt: number): void {
   $('banner').innerHTML = banner;
   $('restartbtn').style.display = S.phase === 'dead' && S.isHost ? 'block' : 'none';
 
-  const showShop = S.phase === 'clear';
-  if (showShop && !wasClear) {
-    wasClear = true;
-    for (const s of SHOP) lastOwned[s.key] = ownedOf(s.key);
-    playTransition('EXTRACTION COMPLETE', 'CRASH LANDING AT SAFEHOUSE SHOP', () => {
-      if (S.phase !== 'clear') return;
-      $('shop').style.display = 'flex';
-      requestAnimationFrame(() => $('shop').classList.add('open'));
-    }, true);
-  } else if (!showShop && wasClear) {
-    wasClear = false;
-    $('shop').classList.remove('open');
-    $('shop').style.display = 'none';
-  }
-  if (showShop) updateShop();
+  // 3D Shop is walkable; keep the old 2D #shop overlay hidden
+  $('shop').style.display = 'none';
+  if (wasClear) { wasClear = false; $('shop').classList.remove('open'); }
 
-  markExplored();
-  frameN++;
-  if (frameN % 3 === 0) {
-    const mini = $<HTMLCanvasElement>('mini').getContext('2d');
-    if (mini) drawMap(mini, 190, false);
-  }
-  $('bigmap').style.display = S.showMap ? 'flex' : 'none';
-  if (S.showMap) {
-    const big = $<HTMLCanvasElement>('bigcv').getContext('2d');
-    if (big) drawMap(big, 640, true);
+  if (S.phase === 'play' || S.phase === 'board') {
+    markExplored();
+    frameN++;
+    if (frameN % 3 === 0) {
+      const mini = $<HTMLCanvasElement>('mini').getContext('2d');
+      if (mini) drawMap(mini, 190, false);
+    }
+    const big = $('bigmap');
+    big.style.display = S.showMap ? 'flex' : 'none';
+    if (S.showMap) {
+      const ctx = $<HTMLCanvasElement>('bigcv').getContext('2d');
+      if (ctx) drawMap(ctx, 640, true);
+    }
+  } else {
+    $('bigmap').style.display = 'none';
   }
 }

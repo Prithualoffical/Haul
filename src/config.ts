@@ -5,6 +5,12 @@ export const WALL_H = 3.5;
 export const WALL_T = 0.6;
 export const DOOR_W = 3;
 export const PAD = { x1: 2, z1: 2, x2: 8, z2: 8 };
+export const SHIP_PAD = { x: 1.9, z: 1.9 };
+export const SHOP_SIZE = 18;
+export const SHOP_RACK_POS: ReadonlyArray<readonly [number, number, number]> = [
+  [6.9, 1.45, 4.2], [9.0, 1.45, 4.2], [11.1, 1.45, 4.2],
+  [6.9, 0.72, 4.4], [9.0, 0.72, 4.4], [11.1, 0.72, 4.4],
+];
 export const EYE = 1.55;
 export const MAX_PLAYERS = 8;
 

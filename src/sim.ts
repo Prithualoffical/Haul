@@ -4,15 +4,15 @@ import type { DataConnection } from 'peerjs';
 import { playSfx } from './audio';
 import {
   BAL, CART_OFFSETS, CART_SLOTS, DIFFICULTIES, EYE, ITEM_DEFS, MAX_PLAYERS, MONSTER_DEFS,
-  MONSTER_KIND_INDEX, MONSTER_ORDER, PAD, ROOM, WALL_H, type ShopKey,
+  MONSTER_KIND_INDEX, MONSTER_ORDER, PAD, ROOM, SHIP_PAD, WALL_H, type ShopKey,
 } from './config';
 import { feed, showTitle } from './hud';
 import { makeItem, pickItem } from './items';
 import { generateMap, MAP_KIND_LIST, MAP_KINDS } from './map';
 import { Nav } from './nav';
 import { conns, sendAll, sendTo } from './net';
-import { buildLevelScene } from './scene';
-import { tryBuy } from './shop';
+import { buildLevelScene, buildShopScene } from './scene';
+import { makeShopNav, pickRackItem, tryBuy } from './shop';
 import { maxHealth, newPlayer, S } from './state';
 import type {
   InputMsg, Item, LvlMsg, MapData, MapKind, Monster, MonsterKind, Player, Sfx, SnapMsg,
@@ -171,6 +171,7 @@ export function hostLoadLevel(n: number): void {
   const diff = DIFFICULTIES[S.difficulty];
   S.level = n;
   S.phase = 'play';
+  S.travelT = 0;
   S.banked = 0;
   S.levelTime = 0;
   S.quota = Math.round(((1500 + 800 * (n - 1)) * (1 + 0.3 * (players - 1)) * diff.quotaMul) / 50) * 50;
@@ -377,8 +378,44 @@ function fireFlare(p: Player): void {
 /* ====================================================================== */
 export function hostStep(dt: number): void {
   const world = S.world, nav = S.nav;
-  if (!world || !nav) return;
-  if (S.phase === 'play') S.levelTime += dt;
+  if (!nav) return;
+
+  if (S.phase === 'travel') {
+    const prevT = S.travelT;
+    S.travelT += dt;
+    for (const p of S.players.values()) {
+      p.x = clamp(p.x, 7.8, 10.2);
+      p.z = clamp(p.z, 13.0, 15.6);
+    }
+    if (prevT < 2.2 && S.travelT >= 2.2) say('CRASH! Arrived at Safehouse Shop!', 'break');
+    if (S.travelT >= 3.0) {
+      S.phase = 'clear';
+      say('Walk to the rack: [E] or Click to buy items. Return to the ship [E / Enter] for next level.');
+    }
+    return;
+  }
+
+  if (S.phase === 'clear') {
+    for (const p of S.players.values()) {
+      const click = (p.grab && !p.wasGrab) || (p.use && !p.wasUse);
+      p.wasGrab = p.grab;
+      p.wasUse = p.use;
+      if (!click) continue;
+      dirFrom(p.yaw, p.pitch, _dir);
+      _eye.set(p.x, EYE, p.z);
+      const hit = pickRackItem(_eye, _dir, 4.2);
+      if (hit) {
+        hostBuy(hit.item.key);
+      } else if (p.use && p.z > 12.6) {
+        hostContinue();
+        return;
+      }
+    }
+    return;
+  }
+
+  if (!world) return;
+  if (S.phase === 'play' || S.phase === 'board') S.levelTime += dt;
   world.step(1 / 60, dt, 4);
 
   const held = new Set<Item>();
@@ -529,11 +566,27 @@ export function hostStep(dt: number): void {
 
   if (S.phase === 'play') {
     if (S.banked >= S.quota) {
-      S.phase = 'clear';
+      S.phase = 'board';
       const alive = all.filter(p => p.alive).length;
       const pay = 300 + Math.max(0, S.banked - S.quota) + 50 * alive;
       S.wallet += pay;
-      say(`QUOTA MET! +$${pay} team bonus - visit the shop`);
+      say(`QUOTA MET! +$${pay} — Walk into the Spaceship at the Extraction Pad!`);
+    } else if (all.every(p => !p.alive)) { S.phase = 'dead'; say('EVERYONE IS DEAD'); }
+  } else if (S.phase === 'board') {
+    if (all.some(p => p.alive && Math.hypot(p.x - SHIP_PAD.x, p.z - SHIP_PAD.z) < 2.3)) {
+      S.phase = 'travel';
+      S.travelT = 0;
+      S.items = [];
+      S.monsters = [];
+      S.nav = makeShopNav();
+      buildShopScene();
+      for (const p of all) {
+        p.x = 8.4 + (p.idx % 2) * 1.2;
+        p.z = 13.6 + Math.floor(p.idx / 2) * 0.7;
+        p.yaw = 0; p.pitch = 0; p.alive = true; p.hp = maxHealth(); p.held = null;
+        p.grab = false; p.wasGrab = false; p.use = false; p.wasUse = false;
+      }
+      say('Launching Spaceship to Safehouse Shop!', 'flare');
     } else if (all.every(p => !p.alive)) { S.phase = 'dead'; say('EVERYONE IS DEAD'); }
   }
 }
@@ -543,7 +596,7 @@ export function hostStep(dt: number): void {
 /* ====================================================================== */
 export function snapshot(): SnapMsg {
   return {
-    t: 's', ph: S.phase, b: S.banked, q: S.quota, L: S.level, up: S.upg, w: S.wallet, fl: S.flares,
+    t: 's', ph: S.phase, tT: r2(S.travelT), b: S.banked, q: S.quota, L: S.level, up: S.upg, w: S.wallet, fl: S.flares,
     p: [...S.players.values()].map(p => [
       p.id === 'host' ? S.hostPeerId : p.id, r2(p.x), r2(p.z), r2(p.yaw), Math.round(p.hp), p.alive ? 1 : 0, p.idx, r2(p.rev),
     ]),

@@ -4,7 +4,7 @@ import { audioMonsters, footstep, setListener, type MonsterAudio } from './audio
 import { EYE, WALL_H } from './config';
 import { camera, flash, scene, setFlashLevel } from './gfx';
 import { getHurt, screenFlash } from './hud';
-import { getCull, getLamps, getPool, getPress, getRooms } from './scene';
+import { getCull, getLamps, getLevelShipBeacon, getPool, getPress, getRooms, getShopScene } from './scene';
 import { settings } from './settings';
 import { S } from './state';
 import type { MonsterKind } from './types';
@@ -154,7 +154,8 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
   const k = Math.min(1, dt * 14);
 
   /* ---- carriage vehicle ---- */
-  {
+  cartVisual.group.visible = S.phase === 'play' || S.phase === 'board';
+  if (cartVisual.group.visible) {
     const c = S.cart;
     const cg = cartVisual.group;
     cg.position.x += (c.x - cg.position.x) * k;
@@ -165,6 +166,43 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
     for (const w of cartVisual.wheels) w.rotation.x -= dist / 0.18;
     const loaded = S.items.some(it => it.state === 0 && it.cartSlot >= 0);
     cartVisual.beacon.color.setHex(c.driverIdx >= 0 ? 0x44e5ff : loaded ? 0xffbb33 : 0x44ee88);
+  }
+
+  /* ---- level spaceship beacon ---- */
+  const shipBeacon = getLevelShipBeacon();
+  if (shipBeacon) {
+    if (S.phase === 'board') {
+      const p = 1.2 + 0.8 * Math.sin(t * 7);
+      shipBeacon.color.setRGB(0.2 * p, 1.0 * p, 0.8 * p);
+    } else {
+      shipBeacon.color.setHex(0x184438);
+    }
+  }
+
+  /* ---- 3D spaceship travel -> crash into shop -> rack animation ---- */
+  const shopScene = getShopScene();
+  let crashShake = 0;
+  if (shopScene) {
+    if (S.phase === 'travel') {
+      const u = Math.min(1, S.travelT / 2.2);
+      shopScene.shopRoom.position.z = -(1 - u * u) * 65;
+      for (const s of shopScene.stars) {
+        s.visible = u < 1;
+        s.position.z += dt * 48;
+        if (s.position.z > 10) s.position.z -= 75;
+      }
+      if (S.travelT < 2.2) crashShake = 0.015;
+      else if (S.travelT < 2.75) {
+        crashShake = 0.14 * (1 - (S.travelT - 2.2) / 0.55);
+        if (S.travelT < 2.28) screenFlash(0.7);
+      }
+    } else {
+      shopScene.shopRoom.position.z = 0;
+      for (const s of shopScene.stars) s.visible = false;
+      shopScene.rackItems.forEach((it, idx) => {
+        it.rotation.y = t * 1.1 + idx * 0.8;
+      });
+    }
   }
 
   /* ---- valuables ---- */
@@ -370,7 +408,7 @@ export function updateVisuals(dt: number, t: number): FrameInfo {
     if (target) { cx = target.x; cz = target.z; cy = EYE; cyaw = target.yaw; }
   }
   camera.position.set(cx, cy, cz);
-  const sh = hurt * 0.05 + pressShake;
+  const sh = hurt * 0.05 + pressShake + crashShake;
   const spectating = !me.alive && cy === EYE;
   camera.rotation.set(
     (spectating ? 0 : me.pitch - 0.12 * entryE) + (Math.random() - 0.5) * sh,

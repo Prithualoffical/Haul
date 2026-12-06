@@ -110,6 +110,10 @@ export function moveLocal(dt: number): void {
     const l = Math.hypot(dx, dz);
     if (l > 1) { dx /= l; dz /= l; }
     [me.x, me.z] = nav.collide(me.x + dx * spd * dt, me.z + dz * spd * dt, 0.4);
+    if (S.phase === 'travel') {
+      me.x = Math.max(7.8, Math.min(10.2, me.x));
+      me.z = Math.max(13.0, Math.min(15.6, me.z));
+    }
     me.mv = sprint ? 2 : 1;
   }
   me.stam = sprint ? Math.max(0, me.stam - 22 * dt) : Math.min(maxStamina(), me.stam + 12 * dt);

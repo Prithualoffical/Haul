@@ -111,9 +111,13 @@ ok(m.stun > 3 && m.state !== 'chase' && S.flares === 0, `flare stuns (stun ${m.s
 const px = m.x; stepFor(2); ok(Math.abs(m.x - px) < 0.01 && me.hp === 100, 'stunned monster neither moves nor bites');
 me.flN++; const stunBefore = m.stun; sim.hostStep(0.05); ok(m.stun <= stunBefore, 'no flare when none left');
 
-// 7) quota -> payout -> shop -> next level keeps upgrades
+// 7) quota -> board spaceship -> travel -> crash into 3D shop -> buy -> next level
 fresh(1); me = S.me!; S.monsters.length = 0; S.banked = S.quota; sim.hostStep(0.05);
-ok(S.phase === 'clear' && S.wallet >= 350, `level clear pays out (wallet ${S.wallet})`);
+ok(S.phase === 'board' && S.wallet >= 350, `quota met enters board phase & pays out (wallet ${S.wallet})`);
+me.x = 1.9; me.z = 1.9; sim.hostStep(0.05);
+ok(S.phase === 'travel', 'walking into spaceship starts travel');
+stepFor(3.1);
+ok(S.phase === 'clear', 'travel crashes into 3D shop (clear phase)');
 const w0 = S.wallet; sim.hostBuy('sta'); ok(S.upg.sta === 1 && S.wallet < w0, 'shop buy works in the clear phase');
 sim.hostContinue(); ok(S.level === 2 && S.phase === 'play' && S.upg.sta === 1 && S.banked === 0, 'next level keeps upgrades');
 sim.hostBuy('str'); ok(S.upg.str === 0, 'cannot buy during play');
